@@ -32,8 +32,11 @@ const RATE_WINDOW_MS = Number(process.env.BOOKING_RATE_WINDOW_MS || 10 * 60 * 10
 
 const MAX_BODY_BYTES = 16 * 1024
 const UPSTREAM_TIMEOUT_MS = 8000
+const META_CACHE_MS = 60 * 1000
 
 const BOOKINGS_PATH = '/api/bookings'
+
+let metaCache = { at: 0, blockedDates: [], closedWeekdays: [0] }
 
 // Field allowlist + per-field length caps. Anything unexpected is dropped, so a
 // crafted body cannot smuggle extra keys through to the webhook.
@@ -172,6 +175,49 @@ function sanitize(input) {
   return { bot: false, errors: Object.keys(errors).length ? errors : null, value: out }
 }
 
+function normalizeClosedWeekdays(value) {
+  const raw = Array.isArray(value) ? value : [0]
+  const days = raw
+    .map((n) => Number(n))
+    .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6)
+  return days.length ? Array.from(new Set(days)) : [0]
+}
+
+async function fetchAvailabilityMeta() {
+  const now = Date.now()
+  if (now - metaCache.at < META_CACHE_MS) return metaCache
+  if (!WEBHOOK_URL) {
+    metaCache = { at: now, blockedDates: [], closedWeekdays: [0] }
+    return metaCache
+  }
+
+  try {
+    const upstream = await fetch(WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'meta' }),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      redirect: 'error',
+    })
+    if (!upstream.ok) throw new Error(`meta ${upstream.status}`)
+    const json = await upstream.json()
+    const blocked = json?.data?.blockedDates
+    const blockedDates = Array.isArray(blocked)
+      ? blocked
+          .filter((b) => b && typeof b.date === 'string')
+          .map((b) => ({ date: b.date, reason: typeof b.reason === 'string' ? b.reason : '' }))
+      : []
+    const closedWeekdays = normalizeClosedWeekdays(json?.data?.closedWeekdays)
+    metaCache = { at: now, blockedDates, closedWeekdays }
+    return metaCache
+  } catch (err) {
+    console.error(`[booking] meta request failed: ${err.message}`)
+    // Keep stale cache on failure if we have one, otherwise defaults.
+    if (metaCache.at > 0) return metaCache
+    return { at: 0, blockedDates: [], closedWeekdays: [0] }
+  }
+}
+
 /**
  * Handle a booking request. Returns true when the route was served, false when
  * the caller should fall through to its own routing.
@@ -181,10 +227,14 @@ export async function handleBookingRequest(req, res) {
   if (pathname !== BOOKINGS_PATH) return false
 
   if (req.method === 'GET') {
+    const meta = await fetchAvailabilityMeta()
     sendJson(res, 200, {
       // Whether the server holds a fallback URL. A URL saved in the browser
       // always works, so the panel always offers the field regardless.
       configured: Boolean(WEBHOOK_URL),
+      blockedDates: meta.blockedDates,
+      closedWeekdays: meta.closedWeekdays,
+      // Deliberately no URL in the response — it stays server-side.
     })
     return true
   }
@@ -229,6 +279,29 @@ export async function handleBookingRequest(req, res) {
   if (errors) {
     sendJson(res, 400, { ok: false, error: 'Please check the highlighted fields.', fields: errors })
     return true
+  }
+
+  const meta = await fetchAvailabilityMeta()
+  const requestedIso = value.dateIso || ''
+  if (requestedIso) {
+    const [y, m, d] = requestedIso.split('-').map(Number)
+    const day = new Date(y, m - 1, d).getDay()
+    if ((meta.closedWeekdays || []).includes(day)) {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'The studio is closed on that day. Please choose another date.',
+        fields: { date: 'The studio is closed on that day. Please choose another date.' },
+      })
+      return true
+    }
+    if (meta.blockedDates.some((b) => b.date === requestedIso)) {
+      sendJson(res, 400, {
+        ok: false,
+        error: 'That date is not available. Please choose another day.',
+        fields: { date: 'That date is not available. Please choose another day.' },
+      })
+      return true
+    }
   }
 
   const { url, error: targetError } = resolveTarget(req.headers['x-webhook-url'])
