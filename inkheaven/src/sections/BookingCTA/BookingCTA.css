@@ -8,9 +8,8 @@
 .booking {
   --booking-gap: 24px;
   --field-gap: clamp(20px, 2vw, 28px);
-  --booking-error: #d08a8a;
-  color-scheme: dark;
-  overflow: hidden;
+  --booking-error: var(--error);
+  overflow-x: clip;
 }
 
 /* ------------------------------------------------------------
@@ -203,95 +202,7 @@
   background: var(--surface, rgba(255, 255, 255, 0.04));
 }
 
-.booking__phone {
-  display: flex;
-  align-items: stretch;
-}
-
-/*
- * Static text, not an input: there is nothing to focus, select or edit, so
- * the trunk code cannot be changed. user-select stops it being copied out and
- * pasted back over the top of it, which would only ever corrupt the number.
- * Left un-hidden from assistive tech so the country is actually announced.
- */
-.booking__phone-code {
-  display: inline-flex;
-  align-items: center;
-  padding: 12px 12px;
-  border: 1px solid var(--border);
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
-  background: var(--surface, rgba(255, 255, 255, 0.03));
-  color: var(--text-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  line-height: var(--leading-normal);
-  white-space: nowrap;
-  -webkit-user-select: none;
-  user-select: none;
-  cursor: default;
-}
-
-.booking__phone-input {
-  border-radius: 0 10px 10px 0;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-/* One accent border across the joined pair rather than two mismatched halves. */
-.booking__phone:focus-within .booking__phone-code {
-  border-color: var(--accent);
-}
-
-.booking__field.is-error .booking__phone-code {
-  border-color: var(--booking-error);
-}
-
-.booking__date-wrap {
-  position: relative;
-}
-
-.booking__date-input {
-  padding-right: 44px;
-}
-
-.booking__calendar-icon {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  pointer-events: none;
-  color: var(--text-muted);
-}
-
-.booking__date-picker-native {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 48px;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  border: 0;
-  padding: 0;
-}
-
-.booking__date-picker-native::-webkit-calendar-picker-indicator {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-}
+/* Date field is rendered by DatePicker component. */
 
 .booking__select-wrap {
   position: relative;
@@ -342,9 +253,9 @@
 .booking__form-error {
   margin: 0;
   padding: 10px 14px;
-  border: 1px solid rgba(208, 138, 138, 0.4);
+  border: 1px solid var(--error-border);
   border-radius: 10px;
-  background: rgba(208, 138, 138, 0.08);
+  background: var(--error-bg);
   font-size: 13px;
   line-height: 1.5;
   color: var(--booking-error);
@@ -367,9 +278,9 @@
 .booking__submit-error {
   margin: 0 0 4px;
   padding: 10px 14px;
-  border: 1px solid rgba(208, 138, 138, 0.4);
+  border: 1px solid var(--error-border);
   border-radius: 10px;
-  background: rgba(208, 138, 138, 0.08);
+  background: var(--error-bg);
   font-size: 13px;
   line-height: 1.5;
   color: var(--booking-error);
