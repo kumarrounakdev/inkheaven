@@ -13,7 +13,10 @@ export const STYLE_OPTIONS = [
   { value: 'blackwork', label: 'Blackwork' },
   { value: 'fineline', label: 'Fine Line' },
   { value: 'realism', label: 'Realism' },
+  { value: 'geometric', label: 'Geometric' },
+  { value: 'abstract', label: 'Abstract' },
   { value: 'anime', label: 'Anime' },
+  { value: 'custom', label: 'Custom' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -21,6 +24,9 @@ export const SIZE_OPTIONS = [
   { value: 'small', label: 'Small' },
   { value: 'medium', label: 'Medium' },
   { value: 'large', label: 'Large' },
+  { value: 'full-sleeve', label: 'Full Sleeve' },
+  { value: 'large-back-piece', label: 'Large Back Piece' },
+  { value: 'not-sure', label: 'Not Sure' },
   { value: 'cover-up', label: 'Cover-up' },
   { value: 'custom', label: 'Custom' },
 ];

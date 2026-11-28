@@ -2,17 +2,33 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, isDemo } from '../lib/api';
 import { SCOPE_OPTIONS, STATUS_LABEL, STATUS_ORDER, styleLabel, sizeLabel } from '../lib/constants';
 import { fmtDate, fmtTime, initials, todayISO } from '../lib/utils';
+import { useTheme } from '../lib/theme';
 import ApptDetail from '../components/ApptDetail';
 import Modal from '../components/Modal';
 import RescheduleModal from '../components/RescheduleModal';
 import AddManualModal from '../components/AddManualModal';
 import SettingsModal from '../components/SettingsModal';
+import HolidaysModal from '../components/HolidaysModal';
 import StatusBadge from '../components/StatusBadge';
 import Toast from '../components/Toast';
 import ClientHistory from './ClientHistory';
 import './Appointments.css';
 
+function ThemeIcon({ theme }) {
+  return theme === 'dark' ? (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  ) : (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" />
+    </svg>
+  );
+}
+
 export default function Appointments() {
+  const { theme, toggle } = useTheme();
   const [items, setItems] = useState([]);
   const [dash, setDash] = useState(null);
   const [filters, setFilters] = useState({ q: '', status: 'all', scope: 'upcoming' });
@@ -26,6 +42,7 @@ export default function Appointments() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [sort, setSort] = useState({ key: null, dir: 'asc' });
   const searchRef = useRef(null);
 
@@ -228,6 +245,19 @@ export default function Appointments() {
             </button>
             <button className="btn btn--ghost btn--sm" onClick={exportCsv} disabled={sortedItems.length === 0}>
               Export
+            </button>
+            <button className="btn btn--ghost btn--sm" onClick={() => setShowCalendar(true)}>
+              Calendar
+            </button>
+            <button
+              className="btn btn--ghost btn--sm"
+              onClick={toggle}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-pressed={theme === 'light'}
+              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            >
+              <ThemeIcon theme={theme} />
+              {theme === 'dark' ? 'Light' : 'Dark'}
             </button>
             <button className="btn btn--ghost btn--sm" onClick={() => setShowSettings(true)}>
               Settings
@@ -582,6 +612,16 @@ export default function Appointments() {
 
       {showSettings && (
         <SettingsModal onClose={() => setShowSettings(false)} onEndpointChanged={() => setReloadKey((k) => k + 1)} />
+      )}
+
+      {showCalendar && (
+        <HolidaysModal
+          onClose={() => setShowCalendar(false)}
+          onChanged={() => {
+            setToast({ type: 'ok', msg: 'Calendar updated.' });
+            setReloadKey((k) => k + 1);
+          }}
+        />
       )}
 
       <Toast toast={toast} />

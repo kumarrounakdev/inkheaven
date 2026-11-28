@@ -115,6 +115,7 @@ export const api = {
   deleteAppointment: (id) => call('deleteAppointment', { id }),
   blockDate: (payload) => call('blockDate', { payload }),
   unblockDate: (payload) => call('unblockDate', { payload }),
+  setClosedWeekdays: (closedWeekdays) => call('setClosedWeekdays', { closedWeekdays }),
 };
 
 /** Tests an arbitrary webhook URL without saving it (used by Settings). */

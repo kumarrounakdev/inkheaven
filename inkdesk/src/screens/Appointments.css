@@ -3,7 +3,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(8, 10, 12, 0.85);
+  background: var(--header-bg);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
@@ -102,7 +102,7 @@
 .filters__search:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(143, 168, 192, 0.15);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .filters__scope {
   background: var(--field-bg);
@@ -138,7 +138,7 @@
   color: var(--text-primary);
 }
 .chip.is-active {
-  background: rgba(143, 168, 192, 0.15);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
   border-color: var(--accent);
   color: var(--accent-light);
 }
@@ -530,7 +530,7 @@
 .detail__notes:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(143, 168, 192, 0.15);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* --- detail actions --- */
@@ -544,11 +544,11 @@
 .btn--danger-ghost {
   background: transparent;
   color: var(--danger);
-  border-color: rgba(224, 138, 138, 0.35);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
 }
 .btn--danger-ghost:hover:not(:disabled) {
   border-color: var(--danger);
-  background: rgba(224, 138, 138, 0.08);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
 }
 
 @media (max-width: 640px) {

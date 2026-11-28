@@ -5,7 +5,7 @@
  * In-memory only: every edit is lost on reload.
  */
 
-import { ACTIVE_STATUSES, STUDIO_HOURS, STUDIO_OFFER_COUNT, STUDIO_WEEKDAYS } from './constants';
+import { ACTIVE_STATUSES } from './constants';
 import { dayISO } from './utils';
 
 const LATENCY = 350;
@@ -19,6 +19,17 @@ function stamp(offsetDays, hm) {
 const DATA = [];
 
 let BLOCKED = [];
+let CLOSED_WEEKDAYS = [0]; // Sunday closed by default
+
+function isClosedDay(iso) {
+  const [yy, mm, dd] = String(iso || '').split('-').map(Number);
+  if (!yy || !mm || !dd) return false;
+  return CLOSED_WEEKDAYS.includes(new Date(yy, mm - 1, dd).getDay());
+}
+
+function hasSlotConflict(date, time, ignoreId) {
+  return DATA.some((a) => a.id !== ignoreId && a.date === date && a.time === time && ACTIVE_STATUSES.includes(a.status));
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -48,74 +59,6 @@ function find(id) {
 }
 
 const notFound = () => ({ ok: false, error: 'notfound', message: 'Appointment not found.' });
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const nowStamp = () => stamp(0, String(new Date().getHours()).padStart(2, '0'));
-
-/** Mirrors the workflow's slot engine so demo mode previews the same offers. */
-function nextFreeSlots(count, from) {
-  const out = [];
-  const cursor = new Date();
-  cursor.setHours(0, 0, 0, 0);
-  cursor.setDate(cursor.getDate() + 1);
-
-  // Never offer a day earlier than the one the customer already asked for.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(from || ''))) {
-    const [y, m, d] = from.split('-').map(Number);
-    const floor = new Date(y, m - 1, d);
-    if (floor > cursor) cursor.setTime(floor.getTime());
-  }
-
-  const pad = (n) => String(n).padStart(2, '0');
-  for (let guard = 0; out.length < count && guard < 180; guard += 1) {
-    const iso = `${cursor.getFullYear()}-${pad(cursor.getMonth() + 1)}-${pad(cursor.getDate())}`;
-    const closed = !STUDIO_WEEKDAYS.includes(cursor.getDay());
-    const blocked = BLOCKED.some((b) => b.date === iso);
-    if (!closed && !blocked) {
-      // One slot per day: three separate days are a real choice, three
-      // consecutive hours on one day is not.
-      const free = STUDIO_HOURS.find(
-        (t) => !DATA.some((a) => a.date === iso && a.time === t && ACTIVE_STATUSES.includes(a.status))
-      );
-      if (free) out.push({ date: iso, time: free });
-    }
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return out;
-}
-
-/** A real clock time — a bare \d{2}:\d{2} test would accept 99:99. */
-const toTime = (v) => {
-  const m = /^(\d{2}):(\d{2})$/.exec(String(v == null ? '' : v).trim());
-  if (!m) return null;
-  const hours = Number(m[1]);
-  const minutes = Number(m[2]);
-  return hours > 23 || minutes > 59 ? null : `${m[1]}:${m[2]}`;
-};
-
-const normalizeSlots = (list) => {
-  const out = [];
-  for (const raw of Array.isArray(list) ? list : []) {
-    const s = raw && typeof raw === 'object' ? raw : {};
-    const time = toTime(s.time);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s.date || ''))) continue;
-    if (!time) continue;
-    if (out.some((x) => x.date === s.date && x.time === time)) continue;
-    out.push({ date: s.date, time });
-    if (out.length >= STUDIO_OFFER_COUNT) break;
-  }
-  return out;
-};
-
-/** Demo mode never sends mail, but it reports what *would* have been queued. */
-const canEmail = (a) => EMAIL_RE.test(String(a.email || ''));
-
-/**
- * Mirrors the workflow's notify payload: the `kind` is what n8n's "Which email?"
- * node routes on, so demo mode reports it too and the UI reads the same field
- * shape either way.
- */
-const queued = (kind, a) => (canEmail(a) ? kind : null);
 
 export async function mockCall(action, req = {}) {
   await sleep(LATENCY);
@@ -175,62 +118,44 @@ export async function mockCall(action, req = {}) {
         ok: true,
         data: {
           blockedDates: clone(BLOCKED),
+          closedWeekdays: clone(CLOSED_WEEKDAYS),
         },
       };
 
-    case 'suggestSlots': {
-      const { from } = req.params || {};
-      return { ok: true, data: { items: nextFreeSlots(STUDIO_OFFER_COUNT, from) } };
+    case 'setClosedWeekdays': {
+      const next = Array.isArray(req.closedWeekdays) ? req.closedWeekdays : Array.isArray(req.payload?.closedWeekdays) ? req.payload.closedWeekdays : [0];
+      const days = next.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+      CLOSED_WEEKDAYS = days.length ? Array.from(new Set(days)) : [0];
+      return { ok: true, data: { closedWeekdays: clone(CLOSED_WEEKDAYS) } };
     }
 
     case 'updateStatus': {
       const a = find(req.id);
       if (!a) return notFound();
       a.status = String(req.status).toLowerCase();
-      a.updated_at = nowStamp();
-      // Settling the booking settles any open offer with it.
-      a.awaiting_customer = false;
-      a.proposed_slots = [];
-      const out = clone(a);
-      // A confirmation email only goes out on the confirmed transition.
-      out.emailQueued = a.status === 'confirmed' && canEmail(a);
-      out.emailKind = out.emailQueued ? 'confirmation' : null;
-      return { ok: true, data: out };
+      a.updated_at = stamp(0, String(new Date().getHours()).padStart(2, '0'));
+      return { ok: true, data: clone(a) };
     }
 
     case 'reschedule': {
       const a = find(req.id);
       if (!a) return notFound();
       const p = req.payload || {};
-      const isOffer = Array.isArray(p.options);
-      const moveTime = toTime(p.time);
-
-      // Legacy immediate move: an explicit date + time with no options list.
-      if (!isOffer && p.date && moveTime) {
-        a.date = p.date;
-        a.time = moveTime;
-        a.status = 'rescheduled';
-        a.awaiting_customer = false;
-        a.proposed_slots = [];
-        a.updated_at = nowStamp();
-        const out = clone(a);
-        out.emailQueued = false;
-        out.emailKind = null;
-        return { ok: true, data: out };
+      if (p.date && isClosedDay(p.date)) {
+        return { ok: false, error: 'validation', message: 'The studio is closed on that day. Please choose another date.', fields: { date: 'The studio is closed on that day. Please choose another date.' } };
       }
-
-      // Offer path: the original slot is deliberately left in place until the
-      // customer picks a replacement through the website form.
-      const slots = isOffer ? normalizeSlots(p.options) : nextFreeSlots(STUDIO_OFFER_COUNT, a.date);
-      a.proposed_slots = slots;
-      a.reschedule_note = String(p.note != null ? p.note : p.message || '').slice(0, 600);
-      a.awaiting_customer = slots.length > 0;
-      a.rescheduled_via = 'offer';
-      a.updated_at = nowStamp();
-      const out = clone(a);
-      out.emailQueued = canEmail(a);
-      out.emailKind = queued('reschedule', a);
-      return { ok: true, data: out };
+      if (p.date && BLOCKED.some((b) => b.date === p.date)) {
+        return { ok: false, error: 'validation', message: 'That date is blocked. Remove the holiday first or choose another day.', fields: { date: 'That date is blocked.' } };
+      }
+      const nextTime = p.time || a.time;
+      if (p.date && hasSlotConflict(p.date, nextTime, a.id)) {
+        return { ok: false, error: 'validation', message: 'That time slot is already booked. Please choose another time.', fields: { time: 'That time slot is already booked.' } };
+      }
+      a.date = p.date;
+      a.time = nextTime;
+      a.status = 'rescheduled';
+      a.updated_at = stamp(0, String(new Date().getHours()).padStart(2, '0'));
+      return { ok: true, data: clone(a) };
     }
 
     case 'saveNotes': {
@@ -243,6 +168,17 @@ export async function mockCall(action, req = {}) {
 
     case 'addManual': {
       const p = req.payload || {};
+      const date = p.date || dayISO(0);
+      if (isClosedDay(date)) {
+        return { ok: false, error: 'validation', message: 'The studio is closed on that day. Please choose another date.', fields: { date: 'The studio is closed on that day. Please choose another date.' } };
+      }
+      if (BLOCKED.some((b) => b.date === date)) {
+        return { ok: false, error: 'validation', message: 'That date is blocked. Remove the holiday first or choose another day.', fields: { date: 'That date is blocked.' } };
+      }
+      const time = p.time || '12:00';
+      if (hasSlotConflict(date, time)) {
+        return { ok: false, error: 'validation', message: 'That time slot is already booked. Please choose another time.', fields: { time: 'That time slot is already booked.' } };
+      }
       const now = new Date();
       const a = {
         id: 'APT-' + String(seq++).padStart(4, '0'),
@@ -254,15 +190,13 @@ export async function mockCall(action, req = {}) {
         placement: p.placement || '',
         size: p.size || '',
         description: p.description || '',
-        date: p.date || dayISO(0),
-        time: p.time || '12:00',
+        date,
+        time,
         budget: p.budget || '',
         status: 'confirmed',
         admin_notes: '',
         updated_at: `${dayISO(0)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:00`,
         source: 'manual',
-        awaiting_customer: false,
-        proposed_slots: [],
       };
       DATA.push(a);
       return { ok: true, data: clone(a) };
