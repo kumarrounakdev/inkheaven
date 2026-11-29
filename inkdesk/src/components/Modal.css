@@ -1,7 +1,7 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(4, 6, 8, 0.65);
+  background: var(--modal-scrim);
   backdrop-filter: blur(3px);
   z-index: 50;
   display: grid;
