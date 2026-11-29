@@ -22,10 +22,10 @@
   padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background-color: rgba(16, 19, 24, 0.82);
+  background-color: var(--dock-bg);
   backdrop-filter: blur(14px) saturate(1.05);
   -webkit-backdrop-filter: blur(14px) saturate(1.05);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-subtle);
   transform-origin: bottom center;
 }
 
@@ -77,7 +77,7 @@
 
 .dock__link:hover {
   color: var(--text-primary);
-  background-color: rgba(242, 244, 247, 0.06);
+  background-color: var(--overlay);
 }
 
 .dock__link.is-active {
@@ -103,11 +103,41 @@
 .dock__cta:hover {
   color: var(--accent-light);
   background-color: var(--surface-light);
-  border-color: rgba(143, 168, 192, 0.45);
+  border-color: var(--border-strong);
 }
 
 .dock__link {
   position: relative;
+}
+
+/* Theme toggle sits beside the booking CTA in the desktop dock. */
+.dock__theme {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--overlay);
+  color: var(--text-secondary);
+  transform: scale(var(--s, 1));
+  transform-origin: center 100%;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.dock__theme:hover {
+  color: var(--accent);
+  border-color: var(--border-strong);
+  background-color: var(--overlay-strong);
+}
+
+.dock__theme svg {
+  width: 15px;
+  height: 15px;
 }
 
 /* ------------------------------------------------------------
@@ -131,10 +161,10 @@
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 18px;
-  background-color: rgba(16, 19, 24, 0.88);
+  background-color: var(--dock-bg);
   backdrop-filter: blur(14px) saturate(1.05);
   -webkit-backdrop-filter: blur(14px) saturate(1.05);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-subtle);
 }
 
 .mob__link {
@@ -157,11 +187,16 @@
 
 .mob__link:active {
   color: var(--text-primary);
-  background-color: rgba(242, 244, 247, 0.08);
+  background-color: var(--overlay-strong);
 }
 
 .mob__link.is-active {
   color: var(--accent);
+}
+
+.mob__theme {
+  color: var(--text-secondary);
+  font-family: var(--font-body);
 }
 
 .mob__icon {
@@ -223,7 +258,8 @@
    ------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
   .dock__link,
-  .dock__cta {
+  .dock__cta,
+  .dock__theme {
     transform: scale(1) !important;
     transition: color var(--dur-fast) var(--ease-out);
   }
@@ -238,6 +274,7 @@
    ------------------------------------------------------------ */
 .dock__link:focus-visible,
 .dock__cta:focus-visible,
+.dock__theme:focus-visible,
 .dock__brand:focus-visible,
 .mob__link:focus-visible {
   outline: 2px solid var(--accent);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { useTheme } from '../../lib/theme'
 import './Navbar.css'
 
 const desktopLinks = [
@@ -65,7 +66,21 @@ function Icon({ name }) {
   )
 }
 
+function ThemeIcon({ theme, className }) {
+  return theme === 'dark' ? (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
+  ) : (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" />
+    </svg>
+  )
+}
+
 function Navbar() {
+  const { theme, toggle } = useTheme()
   const dockerRef = useRef(null)
   const [active, setActive] = useState('top')
   const reduced = useRef(false)
@@ -135,7 +150,7 @@ function Navbar() {
     if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(hover: none)').matches) return
     const dock = dockerRef.current
     if (!dock) return
-    const links = dock.querySelectorAll('.dock__link, .dock__cta')
+    const links = dock.querySelectorAll('.dock__link, .dock__cta, .dock__theme')
     const rect = dock.getBoundingClientRect()
     const cursorX = e.clientX
 
@@ -153,7 +168,7 @@ function Navbar() {
   const handleDockLeave = useCallback(() => {
     const dock = dockerRef.current
     if (!dock) return
-    dock.querySelectorAll('.dock__link, .dock__cta').forEach((link) => {
+    dock.querySelectorAll('.dock__link, .dock__cta, .dock__theme').forEach((link) => {
       link.style.setProperty('--s', '1')
     })
   }, [])
@@ -178,6 +193,16 @@ function Navbar() {
             ))}
           </ul>
           <span className="dock__divider" aria-hidden="true" />
+          <button
+            type="button"
+            className="dock__theme"
+            onClick={toggle}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            aria-pressed={theme === 'light'}
+            title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          >
+            <ThemeIcon theme={theme} />
+          </button>
           <a className="dock__cta" href="#booking">Book</a>
         </div>
       </nav>
@@ -196,6 +221,16 @@ function Navbar() {
               <span className="mob__label">{link.label}</span>
             </a>
           ))}
+          <button
+            type="button"
+            className="mob__link mob__theme"
+            onClick={toggle}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            aria-pressed={theme === 'light'}
+          >
+            <ThemeIcon theme={theme} className="mob__icon" />
+            <span className="mob__label">Theme</span>
+          </button>
         </div>
       </nav>
     </>
