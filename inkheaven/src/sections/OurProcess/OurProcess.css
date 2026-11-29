@@ -102,7 +102,7 @@
 }
 
 .process__panel:nth-child(even) {
-  background: rgba(242, 244, 247, 0.022);
+  background: var(--overlay-faint);
 }
 
 .process__number {
@@ -114,7 +114,7 @@
   font-size: clamp(10rem, 25vw, 28rem);
   line-height: 0.8;
   letter-spacing: -0.03em;
-  color: rgba(143, 168, 192, 0.14);
+  color: var(--surface-light);
   pointer-events: none;
   user-select: none;
   will-change: transform, opacity;

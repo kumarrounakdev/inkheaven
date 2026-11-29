@@ -71,7 +71,7 @@
 /* Hover */
 @media (hover: hover) {
   .workitem__link:hover .workitem__media {
-    border-color: rgba(143, 168, 192, 0.4);
+    border-color: var(--border-strong);
   }
 
   .workitem__link:hover .workitem__img {

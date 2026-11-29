@@ -144,7 +144,7 @@
 .hero__cta--primary:hover {
   background-color: var(--accent);
   border-color: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   transform: translateY(-2px);
 }
 
@@ -198,8 +198,8 @@
   inset: 0;
   background: radial-gradient(
     90% 80% at 50% 50%,
-    rgba(8, 10, 12, 0) 55%,
-    rgba(8, 10, 12, 0.35) 100%
+    rgba(var(--bg-rgb), 0) 55%,
+    rgba(var(--bg-rgb), 0.35) 100%
   );
   pointer-events: none;
 }
