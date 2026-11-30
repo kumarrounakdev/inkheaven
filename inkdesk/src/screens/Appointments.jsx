@@ -118,7 +118,9 @@ export default function Appointments() {
 
   function exportCsv() {
     const esc = (v) => {
-      const s = String(v == null ? '' : v);
+      let s = String(v == null ? '' : v);
+      // Prevent spreadsheet formula injection when opened in Excel/Sheets.
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const rows = [

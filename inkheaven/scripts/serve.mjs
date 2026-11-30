@@ -38,6 +38,8 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': referrerPolicy,
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  // Enable only when the site is served over HTTPS (the intended production setup).
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 }
 
 function cacheHeader(pathname) {
