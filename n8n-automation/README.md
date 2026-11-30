@@ -60,6 +60,31 @@ Paste the **same URL** into Inkdesk > Settings > API endpoint, then use Test
 connection (it sends `{ action: "ping" }`). While the endpoint is empty Inkdesk
 stays in demo mode with sample data.
 
+### Admin key (recommended)
+
+To prevent unauthenticated action requests, set an environment variable on the
+n8n instance:
+
+```
+INKDESK_ADMIN_KEY=use-a-long-random-secret
+```
+
+Then paste the same value into Inkdesk > Settings > Admin key. When the env var
+is set, the workflow rejects action requests (list/dashboard/reschedule/delete,
+etc.) unless the `x-inkdesk-key` header matches. Website booking submissions
+(no `action`) remain public so the booking form still works, but they should be
+rate-limited by the Inkheaven proxy and/or n8n.
+
+## Security
+
+- Set `INKDESK_ADMIN_KEY` on n8n and in Inkdesk Settings before exposing the workflow publicly.
+- CORS headers are convenience, not authentication. Do not rely on `Access-Control-Allow-Origin` to protect data.
+- Keep `BOOKING_WEBHOOK_URL` server-side in Inkheaven; never expose it as a `VITE_` variable.
+- Keep `ALLOW_CLIENT_WEBHOOK_OVERRIDE` unset in production.
+- Put Inkdesk behind access control (VPN, Cloudflare Access, reverse-proxy auth, or IP allowlist). The UI has no built-in login.
+- Treat the webhook URL as a secret. Rotate it if it leaks.
+- Website booking endpoint is public by design; rely on proxy rate limiting, honeypot, and server-side validation.
+
 ## Storage
 
 Records, blocked dates, and closed weekdays live in the workflow's own static
