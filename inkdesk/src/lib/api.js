@@ -63,11 +63,14 @@ function unwrap(res) {
 async function httpCall(body) {
   let res;
   try {
+    const adminKey = getAdminKey();
+    const headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+    // When a key is set, the custom header triggers a CORS preflight; the n8n
+    // webhook must allow it (the shipped workflow does).
+    if (adminKey) headers['x-inkdesk-key'] = adminKey;
     res = await fetch(getEndpoint(), {
       method: 'POST',
-      // text/plain keeps this a CORS "simple request", so the browser never
-      // sends an OPTIONS preflight the webhook would have to answer.
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers,
       body: JSON.stringify(body),
     });
   } catch {
@@ -119,12 +122,14 @@ export const api = {
 };
 
 /** Tests an arbitrary webhook URL without saving it (used by Settings). */
-export async function pingEndpoint(url) {
+export async function pingEndpoint(url, adminKey = getAdminKey()) {
   let res;
   try {
+    const headers = { 'Content-Type': 'text/plain;charset=utf-8' };
+    if (adminKey) headers['x-inkdesk-key'] = adminKey;
     res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers,
       body: JSON.stringify({ action: 'ping' }),
     });
   } catch {
