@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import './SettingsPanel.css'
 import { getWebhookUrl, setWebhookUrl, isValidWebhookUrl } from '../../lib/webhookUrl'
 
@@ -40,8 +40,7 @@ function CloseIcon() {
 function SettingsPanel() {
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState(null)
-  // Read once on mount: the saved URL is what decides whether the gear shows
-  // as ready before the panel is ever opened.
+  // get saved url from local storage first
   const [localUrl, setLocalUrl] = useState(() => getWebhookUrl())
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
@@ -49,8 +48,7 @@ function SettingsPanel() {
   const panelRef = useRef(null)
   const triggerRef = useRef(null)
 
-  // Opens with a clean form and asks the server whether it holds a fallback.
-  // Only the fetch lives here; the form resets happen in the click handler.
+  // when panel opens, check server status
   useEffect(() => {
     if (!open) return
     let cancelled = false
@@ -106,7 +104,7 @@ function SettingsPanel() {
     setSaved(false)
   }
 
-  // Escape closes and returns focus to the trigger.
+  // close panel on escape key
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e) => {
@@ -116,7 +114,7 @@ function SettingsPanel() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open])
 
-  // Click outside closes.
+  // close panel when clicking outside
   useEffect(() => {
     if (!open) return
     const onPointerDown = (e) => {
