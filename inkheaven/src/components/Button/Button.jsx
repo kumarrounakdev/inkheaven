@@ -1,8 +1,13 @@
-import './Button.css'
+﻿import './Button.css'
 
 function Button({ children, href, variant = 'solid', type = 'button', className = '', ...rest }) {
-  const classes = `button button--${variant} ${className}`.trim()
+  // make button class name
+  let classes = 'button button--' + variant
+  if (className) {
+    classes = classes + ' ' + className
+  }
 
+  // if href is passed then render a link
   if (href) {
     return (
       <a className={classes} href={href} {...rest}>
