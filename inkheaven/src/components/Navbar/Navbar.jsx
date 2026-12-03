@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+﻿import { useEffect, useRef, useState, useCallback } from 'react'
 import { useTheme } from '../../lib/theme'
 import './Navbar.css'
 
@@ -59,6 +59,7 @@ function Icon({ name }) {
       </>
     ),
   }
+
   return (
     <svg className="mob__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {paths[name]}
@@ -67,12 +68,16 @@ function Icon({ name }) {
 }
 
 function ThemeIcon({ theme, className }) {
-  return theme === 'dark' ? (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </svg>
-  ) : (
+  if (theme === 'dark') {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    )
+  }
+
+  return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z" />
     </svg>
@@ -87,14 +92,19 @@ function Navbar() {
   const lastPassed = useRef('top')
 
   useEffect(() => {
-    reduced.current =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // check if user prefers reduced motion
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
   }, [])
 
   useEffect(() => {
-    const ids = ['top', ...desktopLinks.map((l) => l.id), 'booking']
+    const ids = ['top']
+    for (let i = 0; i < desktopLinks.length; i++) {
+      ids.push(desktopLinks[i].id)
+    }
+    ids.push('booking')
+
     const visible = new Map()
     const observed = new Set()
 
@@ -107,21 +117,31 @@ function Navbar() {
             visible.delete(entry.target.id)
           }
         }
+
         let best = null
         let bestRatio = 0
+
         for (const [id, ratio] of visible) {
           if (ratio > bestRatio) {
             bestRatio = ratio
             best = id
           }
         }
-        if (best) lastPassed.current = best
-        setActive(best || lastPassed.current)
+
+        if (best) {
+          lastPassed.current = best
+        }
+
+        if (best) {
+          setActive(best)
+        } else {
+          setActive(lastPassed.current)
+        }
       },
       { rootMargin: '-45% 0px -45% 0px', threshold: [0, 0.25, 0.5, 0.75, 1] },
     )
 
-    const syncObserved = () => {
+    function syncObserved() {
       for (const id of ids) {
         if (observed.has(id)) continue
         const el = document.getElementById(id)
@@ -134,8 +154,7 @@ function Navbar() {
 
     syncObserved()
 
-    // Lazily loaded sections (FAQ, Booking) mount after this effect runs,
-    // so watch the DOM and observe them as soon as they appear.
+    // watch for new sections getting added later
     const mutations = new MutationObserver(syncObserved)
     mutations.observe(document.body, { childList: true, subtree: true })
 
@@ -148,18 +167,22 @@ function Navbar() {
   const handleDockMove = useCallback((e) => {
     if (reduced.current) return
     if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(hover: none)').matches) return
+
     const dock = dockerRef.current
     if (!dock) return
+
     const links = dock.querySelectorAll('.dock__link, .dock__cta, .dock__theme')
     const rect = dock.getBoundingClientRect()
     const cursorX = e.clientX
 
     for (const link of links) {
-      const lr = link.getBoundingClientRect()
-      const lc = lr.left + lr.width / 2
-      const dist = Math.abs(lc - cursorX)
+      const linkRect = link.getBoundingClientRect()
+      const linkCenter = linkRect.left + linkRect.width / 2
+      const distance = Math.abs(linkCenter - cursorX)
       const maxDist = rect.width * 0.6
-      const t = Math.max(0, 1 - dist / maxDist)
+      let t = 1 - distance / maxDist
+      if (t < 0) t = 0
+
       const scale = 1 + t * 0.16
       link.style.setProperty('--s', scale.toFixed(3))
     }
@@ -168,7 +191,9 @@ function Navbar() {
   const handleDockLeave = useCallback(() => {
     const dock = dockerRef.current
     if (!dock) return
-    dock.querySelectorAll('.dock__link, .dock__cta, .dock__theme').forEach((link) => {
+
+    const links = dock.querySelectorAll('.dock__link, .dock__cta, .dock__theme')
+    links.forEach((link) => {
       link.style.setProperty('--s', '1')
     })
   }, [])
@@ -179,20 +204,27 @@ function Navbar() {
         <div className="dock__inner" onMouseMove={handleDockMove} onMouseLeave={handleDockLeave}>
           <a className="dock__brand" href="#top">Inkheaven</a>
           <span className="dock__divider" aria-hidden="true" />
+
           <ul className="dock__list">
-            {desktopLinks.map((link) => (
-              <li key={link.id} className="dock__item">
-                <a
-                  className={`dock__link${active === link.id ? ' is-active' : ''}`}
-                  href={link.anchor}
-                  aria-current={active === link.id ? 'true' : undefined}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+            {desktopLinks.map((link) => {
+              const isActive = active === link.id
+
+              return (
+                <li key={link.id} className="dock__item">
+                  <a
+                    className={isActive ? 'dock__link is-active' : 'dock__link'}
+                    href={link.anchor}
+                    aria-current={isActive ? 'true' : undefined}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              )
+            })}
           </ul>
+
           <span className="dock__divider" aria-hidden="true" />
+
           <button
             type="button"
             className="dock__theme"
@@ -203,24 +235,30 @@ function Navbar() {
           >
             <ThemeIcon theme={theme} />
           </button>
+
           <a className="dock__cta" href="#booking">Book</a>
         </div>
       </nav>
 
       <nav className="mob" aria-label="Primary mobile">
         <div className="mob__inner">
-          {mobileLinks.map((link) => (
-            <a
-              key={link.id}
-              className={`mob__link${active === link.id ? ' is-active' : ''}`}
-              href={'#' + link.id}
-              aria-label={link.label}
-              aria-current={active === link.id ? 'true' : undefined}
-            >
-              <Icon name={link.icon} />
-              <span className="mob__label">{link.label}</span>
-            </a>
-          ))}
+          {mobileLinks.map((link) => {
+            const isActive = active === link.id
+
+            return (
+              <a
+                key={link.id}
+                className={isActive ? 'mob__link is-active' : 'mob__link'}
+                href={'#' + link.id}
+                aria-label={link.label}
+                aria-current={isActive ? 'true' : undefined}
+              >
+                <Icon name={link.icon} />
+                <span className="mob__label">{link.label}</span>
+              </a>
+            )
+          })}
+
           <button
             type="button"
             className="mob__link mob__theme"
