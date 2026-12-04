@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import './BookingCTA.css'
 import Container from '../../components/Container/Container'
 import Button from '../../components/Button/Button'
@@ -40,17 +40,15 @@ const sizeOptions = [
 ]
 const timeOptions = ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']
 const budgetOptions = [
-  'Under ₹5,000',
-  '₹5,000 — ₹10,000',
-  '₹10,000 — ₹20,000',
-  '₹20,000 — ₹40,000',
-  '₹40,000+',
+  'Under â‚¹5,000',
+  'â‚¹5,000 â€” â‚¹10,000',
+  'â‚¹10,000 â€” â‚¹20,000',
+  'â‚¹20,000 â€” â‚¹40,000',
+  'â‚¹40,000+',
   'Not Sure',
 ]
 
-// Booking requests go to this same-origin endpoint. The server reads the n8n
-// webhook URL from its own environment and forwards, so no webhook URL is
-// ever shipped to the browser.
+// api endpoint for booking form
 const BOOKING_ENDPOINT = '/api/bookings'
 
 function Field({ id, label, required, error, children }) {
@@ -74,7 +72,7 @@ function Field({ id, label, required, error, children }) {
   )
 }
 
-/** Validates dd-mm-yyyy and returns 'YYYY-MM-DD' for the API (or null when invalid). */
+// convert dd-mm-yyyy to yyyy-mm-dd format
 function dateDmyToIso(dmy) {
   const m = String(dmy).match(/^(\d{2})-(\d{2})-(\d{4})$/)
   if (!m) return null
@@ -137,7 +135,7 @@ function BookingForm({ onSubmit }) {
     budget: '',
   })
   const [errors, setErrors] = useState({})
-  const [companyId, setCompanyId] = useState('') // honeypot — humans never see it
+  const [companyId, setCompanyId] = useState('') // honeypot â€” humans never see it
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [blockedDates, setBlockedDates] = useState([])
@@ -207,7 +205,7 @@ function BookingForm({ onSubmit }) {
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
-    // Honeypot filled => bot. Pretend it worked so it learns nothing, send nothing.
+    // if hidden field is filled then probably bot
     if (companyId.trim()) {
       onSubmit()
       return
@@ -220,16 +218,14 @@ function BookingForm({ onSubmit }) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          // Only consulted when the server runs with
-          // ALLOW_CLIENT_WEBHOOK_OVERRIDE=1; ignored otherwise.
+          // send saved webhook url if we have one
           ...(getWebhookUrl() ? { 'x-webhook-url': getWebhookUrl() } : {}),
         },
         body: JSON.stringify({
           ...values,
           dateIso,
           budget: values.budget || null,
-          // Honeypot: empty for humans, filled by bots. The server drops those
-          // silently, so filtering still works for clients bypassing this form.
+          // honeypot field for spam bots
           company: companyId,
           page: window.location.href,
         }),
@@ -539,9 +535,9 @@ function BookingCTA() {
               Tell us about your tattoo and we'll get back to you with availability and next steps.
             </p>
             <ul className="booking__notes" data-reveal>
-              <li className="booking__notes-item">Studio — Delhi, by appointment</li>
-              <li className="booking__notes-item">Mon — Sat · 11:00 — 19:00</li>
-              <li className="booking__notes-item">We reply within 24 — 48 hours</li>
+              <li className="booking__notes-item">Studio â€” Delhi, by appointment</li>
+              <li className="booking__notes-item">Mon â€” Sat Â· 11:00 â€” 19:00</li>
+              <li className="booking__notes-item">We reply within 24 â€” 48 hours</li>
             </ul>
           </div>
 
