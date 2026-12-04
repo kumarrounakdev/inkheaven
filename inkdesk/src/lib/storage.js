@@ -1,25 +1,32 @@
-/**
- * Storage shim that survives sandboxed iframes / private mode.
- * If localStorage is unavailable (SecurityError), we fall back to an
- * in-memory Map — the app still works for the session.
- */
+﻿// simple storage helper
+// if localStorage does not work then use normal map
 
 function memoryShim() {
   const m = new Map();
+
   return {
-    getItem: (k) => (m.has(k) ? m.get(k) : null),
-    setItem: (k, v) => m.set(k, String(v)),
-    removeItem: (k) => m.delete(k),
+    getItem: function (k) {
+      if (m.has(k)) {
+        return m.get(k);
+      }
+      return null;
+    },
+    setItem: function (k, v) {
+      m.set(k, String(v));
+    },
+    removeItem: function (k) {
+      m.delete(k);
+    },
   };
 }
 
 function probe(store) {
   try {
-    const t = '__inkdesk_probe__';
-    store.setItem(t, '1');
-    store.removeItem(t);
+    const testKey = '__inkdesk_probe__';
+    store.setItem(testKey, '1');
+    store.removeItem(testKey);
     return store;
-  } catch {
+  } catch (error) {
     return memoryShim();
   }
 }
