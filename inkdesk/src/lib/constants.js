@@ -38,11 +38,7 @@ export const SCOPE_OPTIONS = [
   { value: 'all', label: 'All' },
 ];
 
-/**
- * Studio opening hours. The n8n workflow holds the authoritative copy of these
- * (see the STUDIO block in Route Request); they are repeated here so demo mode
- * can suggest the same slots the real backend would.
- */
+// studio timing values (used in demo mode also)
 export const STUDIO_WEEKDAYS = [1, 2, 3, 4, 5, 6];
 export const STUDIO_HOURS = ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
 export const STUDIO_OFFER_COUNT = 3;
@@ -51,9 +47,25 @@ const STYLE_LABELS = Object.fromEntries(STYLE_OPTIONS.map((s) => [s.value, s.lab
 const SIZE_LABELS = Object.fromEntries(SIZE_OPTIONS.map((s) => [s.value, s.label]));
 
 export function styleLabel(value) {
-  return STYLE_LABELS[value] || (value ? value[0].toUpperCase() + value.slice(1) : '—');
+  if (STYLE_LABELS[value]) {
+    return STYLE_LABELS[value];
+  }
+
+  if (value) {
+    return value[0].toUpperCase() + value.slice(1);
+  }
+
+  return '—';
 }
 
 export function sizeLabel(value) {
-  return SIZE_LABELS[value] || value || '—';
+  if (SIZE_LABELS[value]) {
+    return SIZE_LABELS[value];
+  }
+
+  if (value) {
+    return value;
+  }
+
+  return '—';
 }
