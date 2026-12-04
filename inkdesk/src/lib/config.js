@@ -1,10 +1,7 @@
-/**
- * API endpoint — the n8n Webhook URL that fronts your workflow.
+﻿/**
+ * API endpoint for the n8n webhook.
  *
- * Two ways to set it:
- *  1. Bake it in here before building (recommended for deployments).
- *  2. At runtime via Settings in the app (stored per-browser).
- *
- * While it is empty the app runs in DEMO MODE with sample data.
+ * You can set it here before build, or from Settings page in the app.
+ * If this is empty, app will use demo mode.
  */
 export const API_URL = '';
