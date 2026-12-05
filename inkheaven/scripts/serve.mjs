@@ -6,6 +6,7 @@ import { handleBookingRequest } from './bookingProxy.mjs'
 
 const ROOT = join(process.cwd(), 'dist')
 const PORT = Number(process.env.PORT || 4173)
+const TRUST_PROXY = process.env.TRUST_PROXY === '1'
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -38,8 +39,14 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': referrerPolicy,
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  // Enable only when the site is served over HTTPS (the intended production setup).
-  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+}
+
+function isHttps(req) {
+  if (TRUST_PROXY) {
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase()
+    if (proto === 'https') return true
+  }
+  return Boolean(req.socket?.encrypted)
 }
 
 function cacheHeader(pathname) {
@@ -49,6 +56,11 @@ function cacheHeader(pathname) {
 const server = createServer(async (req, res) => {
   try {
     for (const [key, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(key, value)
+
+    // Only advertise HSTS over HTTPS (or behind a trusted HTTPS reverse proxy).
+    if (isHttps(req)) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    }
 
     // Booking webhook proxy. The destination URL is read from the server env,
     // so the browser only ever talks to this origin.
