@@ -36,9 +36,7 @@ const CspHeader =
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), bookingApi, devAuditWarning],
-  server: {
-    allowedHosts: true,
-  },
+  // Keep Vite's default host allowlist (no allowedHosts: true).
   preview: {
     headers: {
       'Content-Security-Policy': CspHeader,
