@@ -164,8 +164,9 @@ function SettingsPanel() {
           </div>
 
           <p className="settings__hint">
-            Bookings are posted to this webhook URL. It is saved in this browser and travels with
-            each submission, so you can point it anywhere — including a local n8n on localhost.
+            {status && status.clientOverrideEnabled === false
+              ? 'This deployment uses a server-configured booking endpoint. The webhook URL is set on the server, not in the browser.'
+              : 'Bookings are posted to this webhook URL. It is saved in this browser and travels with each submission, so you can point it anywhere — including a local n8n on localhost.'}
           </p>
           <form className="settings__form" onSubmit={handleSave} noValidate>
             <label className="settings__label" htmlFor="settings-webhook-url">
