@@ -21,11 +21,16 @@
 try {
   process.loadEnvFile('.env')
 } catch {
-  // No .env file — fall back to the real environment.
+  // No .env file �?" fall back to the real environment.
 }
 
 const WEBHOOK_URL = (process.env.BOOKING_WEBHOOK_URL || '').trim()
 const TRUST_PROXY = process.env.TRUST_PROXY === '1'
+// Allow browser-sent x-webhook-url only when explicitly enabled, or for
+// requests coming from localhost (local dev convenience).
+// Set ALLOW_CLIENT_WEBHOOK_OVERRIDE=0 to even disable the localhost override.
+const EXPLICIT_OVERRIDE = process.env.ALLOW_CLIENT_WEBHOOK_OVERRIDE === '1'
+const OVERRIDE_DISABLED = process.env.ALLOW_CLIENT_WEBHOOK_OVERRIDE === '0'
 
 const RATE_LIMIT = Number(process.env.BOOKING_RATE_LIMIT || 5)
 const RATE_WINDOW_MS = Number(process.env.BOOKING_RATE_WINDOW_MS || 10 * 60 * 1000)
@@ -76,6 +81,24 @@ function clientIp(req) {
   return req.socket?.remoteAddress || 'unknown'
 }
 
+function isLoopbackRequest(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '')
+  if (forwarded) {
+    // Only trust forwarded headers when TRUST_PROXY is set, and require every hop to be loopback.
+    if (!TRUST_PROXY) return false
+    const hops = forwarded.split(',').map((s) => s.trim()).filter(Boolean)
+    if (!hops.length || !hops.every(isLocalHostname)) return false
+  }
+
+  const remote = String(req.socket?.remoteAddress || '')
+  return isLocalHostname(remote.replace(/^::ffff:/, ''))
+}
+
+function overrideAllowed(req) {
+  if (OVERRIDE_DISABLED) return false
+  return EXPLICIT_OVERRIDE || isLoopbackRequest(req)
+}
+
 function rateLimited(ip) {
   const now = Date.now()
   const entry = hits.get(ip)
@@ -119,15 +142,28 @@ function sendJson(res, statusCode, payload) {
   res.end(body)
 }
 
-function resolveTarget(requested) {
-  // A URL saved in the site settings wins, so the endpoint can be changed
-  // without a rebuild or a server restart. The env var is the fallback.
-  const raw = String(requested || WEBHOOK_URL).trim()
+function isLocalHostname(hostname) {
+  const host = String(hostname || '').toLowerCase()
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1'
+}
+
+function resolveTarget(requested, req) {
+  // Only use browser-provided webhook URL when allowed for this request.
+  // This avoids turning a public deployment into an open request forwarder.
+  const requestedValue = String(requested || '').trim()
+  const canOverride = overrideAllowed(req)
+  const raw = (canOverride && requestedValue ? requestedValue : WEBHOOK_URL).trim()
 
   if (!raw) {
+    if (requestedValue && !canOverride) {
+      return {
+        error:
+          'This server does not accept a browser webhook URL. Set BOOKING_WEBHOOK_URL on the server.',
+      }
+    }
     return {
       error:
-        'Enter a webhook URL in the site settings, or set BOOKING_WEBHOOK_URL on the server.',
+        'Set BOOKING_WEBHOOK_URL on the server, or set ALLOW_CLIENT_WEBHOOK_OVERRIDE=1 for local browser-configured webhook use.',
     }
   }
 
@@ -140,6 +176,11 @@ function resolveTarget(requested) {
 
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { error: 'Booking endpoint must use http or https.' }
+  }
+
+  // For non-local targets, require https.
+  if (url.protocol === 'http:' && !isLocalHostname(url.hostname)) {
+    return { error: 'Booking endpoint must use https (http is allowed only for localhost).' }
   }
 
   return { url }
@@ -232,9 +273,10 @@ export async function handleBookingRequest(req, res) {
       // Whether the server holds a fallback URL. A URL saved in the browser
       // always works, so the panel always offers the field regardless.
       configured: Boolean(WEBHOOK_URL),
+      clientOverrideEnabled: overrideAllowed(req),
       blockedDates: meta.blockedDates,
       closedWeekdays: meta.closedWeekdays,
-      // Deliberately no URL in the response — it stays server-side.
+      // Deliberately no URL in the response �?" it stays server-side.
     })
     return true
   }
@@ -304,14 +346,14 @@ export async function handleBookingRequest(req, res) {
     }
   }
 
-  const { url, error: targetError } = resolveTarget(req.headers['x-webhook-url'])
+  const { url, error: targetError } = resolveTarget(req.headers['x-webhook-url'], req)
   if (targetError) {
     // 503: the deployment is missing configuration, not the visitor's fault.
     sendJson(res, 503, { ok: false, error: targetError })
     return true
   }
 
-  // The server stamps its own time — client clocks are not trustworthy.
+  // The server stamps its own time �?" client clocks are not trustworthy.
   const payload = {
     ...value,
     budget: value.budget || null,
@@ -329,7 +371,7 @@ export async function handleBookingRequest(req, res) {
     })
 
     if (!upstream.ok) {
-      // Never forward the upstream body or URL — it may leak internal details.
+      // Never forward the upstream body or URL �?" it may leak internal details.
       console.error(`[booking] webhook responded ${upstream.status}`)
       sendJson(res, 502, { ok: false, error: 'The booking service did not accept the request.' })
       return true
